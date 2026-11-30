@@ -75,6 +75,8 @@ button:focus-visible,input:focus-visible{outline:4px solid #2b2340;outline-offse
 .ringbox.run .face{animation:bob 1.6s ease-in-out infinite}
 .time.sm{font-size:clamp(34px,10vw,48px)}.msg.sm{font-size:20px}
 .col .st{width:20px;height:20px}.col .stars{gap:3px}
+.sd{margin-left:auto;font-size:13px;color:var(--soft);white-space:nowrap}
+.qr{width:200px;max-width:100%;margin:0 auto;background:#fff;border-radius:12px;padding:8px}.qr:empty{display:none}.qr svg{display:block;width:100%;height:auto}
 /* pin */
 .pinwrap{background:var(--card);border-radius:28px;padding:24px 18px;text-align:center}
 .pinwrap h2{margin:0 0 4px;font-size:24px}
@@ -117,6 +119,18 @@ const app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const def=()=>({pin:'',kids:[{name:'そうすけ',animal:'bear',color:'#3d8bff',limit:30,limitWe:30},{name:'しゅんすけ',animal:'rabbit',color:'#ff7fb6',limit:30,limitWe:30}],days:{}});
 let S;
+const FB={apiKey:"AIzaSyDRn-CKLHz1wddVnxnMsW3ckRz5-2MFREU",authDomain:"codomo-ecf18.firebaseapp.com",databaseURL:"https://codomo-ecf18-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"codomo-ecf18",appId:"1:587032517944:web:8648965e357bccf26bb5cd"};
+const G='https://www.gstatic.com/firebasejs/11.0.2/';
+let db=null,fx=null,off=0,sync='wait',syncMsg='',fid=null;
+const now=()=>Date.now()+off;
+const ABC='abcdefghjkmnpqrstuvwxyz23456789';
+const newFid=()=>{const a=new Uint32Array(22);crypto.getRandomValues(a);return Array.from(a,x=>ABC[x%ABC.length]).join('')};
+{const hm=location.hash.match(/^#fam-([a-z0-9]{20,40})$/);
+ try{fid=localStorage.getItem('ytt-fid')}catch(e){}
+ if(hm)fid=hm[1];
+ if(!fid)fid=newFid();
+ try{localStorage.setItem('ytt-fid',fid)}catch(e){}
+ try{if(location.hash!=='#fam-'+fid)history.replaceState(null,'','#fam-'+fid)}catch(e){}}
 try{S=JSON.parse(localStorage.getItem(K))||def()}catch(e){S=def()}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const dkey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -124,7 +138,7 @@ let today=dkey();
 const isWe=()=>[0,6].includes(new Date().getDay());
 const rec=i=>{const d=S.days[today]||(S.days[today]={});return d[i]||(d[i]={used:0,bonus:0,start:null})};
 const total=i=>(isWe()?S.kids[i].limitWe:S.kids[i].limit)*MIN+rec(i).bonus;
-const used=i=>{const r=rec(i);return r.used+(r.start?Date.now()-r.start:0)};
+const used=i=>{const r=rec(i);return r.used+(r.start?Math.max(0,now()-r.start):0)};
 const rem=i=>Math.max(0,total(i)-used(i));
 const fun=n=>n+([1,3,4,6,8,0].includes(n%10)?'ぷん':'ふん');
 const mmss=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -133,7 +147,7 @@ const mmss=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%
 function tidy(){
   for(const k of Object.keys(S.days)){
     if(k===today)continue;
-    for(const r of Object.values(S.days[k])) if(r.start){r.used+=Date.now()-r.start;r.start=null}
+    for(const r of Object.values(S.days[k])) if(r.start){r.used+=Math.max(0,now()-r.start);r.start=null}
   }
   Object.keys(S.days).sort().slice(0,-14).forEach(k=>delete S.days[k]);
   save();
@@ -182,11 +196,11 @@ let view='home',cur=0,pin='',pinErr='',resetArm=-1;
 const warned={};
 function start(i,quiet){
   unlock();if(rem(i)<=0)return;
-  const r=rec(i);if(!r.start)r.start=Date.now();warned[i]=rem(i)<=5*MIN;save();
+  const r=rec(i);if(!r.start)r.start=now();warned[i]=rem(i)<=5*MIN;save();pushDay(i);
   if(!quiet){chime([523,659,784]);say(`${S.kids[i].name}、スタート。のこり ${fun(Math.ceil(rem(i)/MIN))}`);render()}
 }
 function stop(i,quiet){
-  const r=rec(i);if(!r.start)return;r.used=Math.min(total(i),used(i));r.start=null;save();
+  const r=rec(i);if(!r.start)return;r.used=Math.min(total(i),used(i));r.start=null;save();pushDay(i);
   if(!quiet){chime([784,659]);say(`とめたよ。のこり ${fun(Math.ceil(rem(i)/MIN))}`);render()}
 }
 // ふたりで：のこりがある子だけ同時にスタート／ストップ
@@ -202,7 +216,7 @@ function tick(){
   S.kids.forEach((k,i)=>{
     const r=rec(i);if(!r.start)return;
     const left=total(i)-used(i);
-    if(left<=0){r.used=total(i);r.start=null;save();changed=true;chime([784,659,523,392]);say(`${k.name}、おしまいの じかんだよ。また あしたね`)}
+    if(left<=0){r.used=total(i);r.start=null;save();pushDay(i);changed=true;chime([784,659,523,392]);say(`${k.name}、おしまいの じかんだよ。また あしたね`)}
     else if(left<=5*MIN&&!warned[i]){warned[i]=true;chime([660,660]);say(`${k.name}、あと ${fun(Math.ceil(left/MIN))}だよ`)}
   });
   if(changed)render();else update();
@@ -222,7 +236,7 @@ function card(i){
 }
 function home(){
   return `<div class="top"><h1>きょうの ユーチューブ<small>じぶんの かおを タッチしてね</small></h1>
-  <button class="gear" id="gear" aria-label="おとなの せってい（ながおし）">${GEAR}</button></div>
+  <span class="sd" id="sd" title="同期">${syncLabel()}</span><button class="gear" id="gear" aria-label="おとなの せってい（ながおし）">${GEAR}</button></div>
   <div class="cards" id="cards">${S.kids.map((k,i)=>card(i)).join('')}</div>
   <button class="both" data-act="open" data-i="-1"><span class="pair">${S.kids.map(k=>face(k.animal,k.color)).join('')}</span><span>ふたりで みる</span></button>
   <p class="note">⚙ を ながおしすると おとなの せってい</p>`;
@@ -267,7 +281,7 @@ function admin(){
   const W='にちげつかすいもくきんど';
   const secs=S.kids.map((k,i)=>{
     const r=rec(i),u=Math.round(used(i)/MIN);
-    const hist=days.map(d=>{const rr=(S.days[dkey(d)]||{})[i],m=rr?Math.round((rr.used+(rr.start?Date.now()-rr.start:0))/MIN):0;const mx=Math.max(k.limit,k.limitWe)+10;
+    const hist=days.map(d=>{const rr=(S.days[dkey(d)]||{})[i],m=rr?Math.round((rr.used+(rr.start&&dkey(d)===today?Math.max(0,now()-rr.start):0))/MIN):0;const mx=Math.max(k.limit,k.limitWe)+10;
       return `<div class="hr"><span>${d.getMonth()+1}/${d.getDate()}(${W[d.getDay()]})</span><span class="bar"><i style="width:${Math.min(100,m/mx*100)}%"></i></span><span>${m}分</span></div>`}).join('');
     return `<div class="sec" style="--c:${k.color}">
     <h2>${i+1}人目</h2>
@@ -282,13 +296,25 @@ function admin(){
     <div><div class="lab">この7日間</div><div class="hist">${hist}</div></div></div>`}).join('');
   return `<div class="top"><h1>おとなの せってい<small>${isWe()?'きょうは どにちの時間です':'きょうは へいじつの時間です'}</small></h1></div>
   ${secs}
+  <div class="sec"><h2>ほかの端末と きょうゆう</h2>
+  <div class="row"><span>じょうたい：<b id="sd2">${syncLabel()}</b></span></div>
+  ${syncMsg?`<p class="err" style="font-size:14px">${esc(syncMsg)}</p>`:''}
+  <div id="qr" class="qr"></div>
+  <p class="note" style="text-align:left">2台目のiPhoneのカメラでこのQRコードを読み取り、開いたページを Safari の「ホーム画面に追加」で入れてください。残り時間・設定・暗証番号がすべて共有されます。</p>
+  <button class="btn" data-act="copylink">共有リンクをコピー</button>
+  <div><div class="lab">家族コードを入れてつなぐ（この端末の記録は相手側のものに置きかわります）</div>
+  <div class="row"><input type="text" id="joincode" placeholder="家族コード" autocapitalize="off" autocomplete="off" style="flex:1"><button class="btn" data-act="join">つなぐ</button></div>
+  <p class="err" id="joinerr" style="font-size:14px"></p></div>
+  <p class="lab" style="overflow-wrap:anywhere;-webkit-user-select:text;user-select:text">この端末の家族コード：${fid}</p></div>
   <div class="sec"><h2>あんしょうばんごう</h2><button class="btn" data-act="newpin">ばんごうを決めなおす</button>
   <p class="note" style="text-align:left">Safariの共有ボタン →「ホーム画面に追加」で、アプリのように全画面で使えます。<br>このアプリは見た時間を数えるもので、YouTubeを自動で止めることはできません。時間切れのお知らせは、この画面に戻ったときに鳴ります。</p></div>
   <button class="close" data-act="home">とじる</button>`;
 }
 function render(){
+  const ae=document.activeElement;if(ae&&ae.tagName==='INPUT'&&app.contains(ae))return;
   app.innerHTML=view==='home'?home():view==='kid'?kid():view==='pin'?pinv():admin();
   if(view==='home')bindGear();
+  if(view==='admin')drawQR();
 }
 function update(){
   if(view==='home'&&S.kids.some((k,i)=>rec(i).start)){const c=document.getElementById('cards');if(c)c.innerHTML=S.kids.map((k,i)=>card(i)).join('')}
@@ -327,20 +353,25 @@ app.addEventListener('click',e=>{
     if(v==='←')pin=pin.slice(0,-1);else if(pin.length<4)pin+=v;
     pinErr='';
     if(pin.length===4){
-      if(!S.pin){S.pin=pin;save();view='admin'}
+      if(!S.pin){S.pin=pin;save();pushSettings();view='admin'}
       else if(pin===S.pin)view='admin';
       else{pinErr='ちがう ばんごうです';pin=''}
     }
     render();
   }
-  else if(a==='animal'){S.kids[i].animal=v;save();render()}
-  else if(a==='color'){S.kids[i].color=v;save();render()}
-  else if(a==='lim'){const k=S.kids[i];k[b.dataset.f]=Math.max(5,Math.min(180,k[b.dataset.f]+(+v)));save();render()}
-  else if(a==='bonus'){const r=rec(i);r.bonus=Math.max(0,r.bonus+(+v)*MIN);save();render()}
-  else if(a==='reset'){if(resetArm===i){const r=rec(i);r.used=0;r.bonus=0;r.start=null;resetArm=-1;save()}else resetArm=i;render()}
-  else if(a==='newpin'){S.pin='';pin='';pinErr='';save();view='pin';render()}
+  else if(a==='animal'){S.kids[i].animal=v;save();pushSettings();render()}
+  else if(a==='color'){S.kids[i].color=v;save();pushSettings();render()}
+  else if(a==='lim'){const k=S.kids[i];k[b.dataset.f]=Math.max(5,Math.min(180,k[b.dataset.f]+(+v)));save();pushSettings();render()}
+  else if(a==='bonus'){const r=rec(i);r.bonus=Math.max(0,r.bonus+(+v)*MIN);save();pushDay(i);render()}
+  else if(a==='reset'){if(resetArm===i){const r=rec(i);r.used=0;r.bonus=0;r.start=null;resetArm=-1;save();pushDay(i)}else resetArm=i;render()}
+  else if(a==='newpin'){S.pin='';pin='';pinErr='';save();pushSettings();view='pin';render()}
+  else if(a==='copylink'){try{navigator.clipboard.writeText(famUrl()).then(()=>{b.textContent='コピーしました'},()=>{b.textContent='コピーできませんでした'})}catch(e){}}
+  else if(a==='join'){const c=(document.getElementById('joincode').value||'').trim().toLowerCase().replace(/^.*#fam-/,'');
+    if(!/^[a-z0-9]{20,40}$/.test(c)){document.getElementById('joinerr').textContent='家族コードが正しくありません';return}
+    try{localStorage.setItem('ytt-fid',c)}catch(e){}location.hash='#fam-'+c;location.reload()}
 });
-app.addEventListener('input',e=>{if(e.target.dataset.act==='name'){S.kids[+e.target.dataset.i].name=e.target.value.trim()||'なまえ';save()}});
+let nameT=null;
+app.addEventListener('input',e=>{if(e.target.dataset.act==='name'){S.kids[+e.target.dataset.i].name=e.target.value.trim()||'なまえ';save();clearTimeout(nameT);nameT=setTimeout(pushSettings,500)}});
 
 // home-screen icon
 try{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');x.fillStyle='#ffd84d';x.fillRect(0,0,180,180);
@@ -348,7 +379,50 @@ try{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getC
   x.fillStyle='#ff4b4b';x.beginPath();x.moveTo(74,62);x.lineTo(74,118);x.lineTo(122,90);x.closePath();x.fill();
   const l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}
 
+let qrLib=null;
+function drawQR(){
+  const el=document.getElementById('qr');if(!el)return;
+  const paint=()=>{try{const q=qrcode(0,'M');q.addData(famUrl());q.make();el.innerHTML=q.createSvgTag(4,2)}catch(e){}};
+  if(window.qrcode)return paint();
+  if(!qrLib){qrLib=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';sc.onload=ok;sc.onerror=ng;document.head.appendChild(sc)})}
+  qrLib.then(()=>{const e2=document.getElementById('qr');if(e2)paint()},()=>{});
+}
+// ---- Firebase sync ----
+function syncLabel(){return {ok:'● きょうゆう中',offline:'○ オフライン',wait:'… つないでいます',err:'× つながりません'}[sync]||''}
+function paintSync(){for(const id of ['sd','sd2']){const e=document.getElementById(id);if(e)e.textContent=syncLabel()}}
+const famUrl=()=>location.origin+location.pathname+'#fam-'+fid;
+function onErr(e){sync='err';const c=(e&&e.code)||'';
+  syncMsg=/PERMISSION|permission/.test(c+e)?'書き込みが拒否されました。Realtime Databaseのルールと匿名ログインの設定を確認してください。':/operation-not-allowed|admin-restricted/.test(c)?'Firebaseで「匿名」ログインが有効になっていません。':'同期できません（'+(c||e.message||e)+'）。この端末の中だけで数えています。';
+  paintSync()}
+const base=()=>'families/'+fid;
+function pushDay(i){if(db)fx.set(fx.ref(db,`${base()}/days/${today}/${i}`),rec(i)).catch(onErr)}
+function pushSettings(){if(db)fx.set(fx.ref(db,base()+'/settings'),{kids:S.kids,pin:S.pin}).catch(onErr)}
+const normDay=d=>{const o={};if(d)for(const [k,r] of Object.entries(d)){if(r)o[k]={used:+r.used||0,bonus:+r.bonus||0,start:r.start||null}}return o};
+const normKids=v=>{const a=Array.isArray(v)?v:Object.values(v||{});return a.length?a.map((k,i)=>({...def().kids[i%2],...k})):S.kids};
+async function connect(){
+  try{
+    const [A,Au,D]=await Promise.all([import(G+'firebase-app.js'),import(G+'firebase-auth.js'),import(G+'firebase-database.js')]);
+    const fa=A.initializeApp(FB);
+    await Au.signInAnonymously(Au.getAuth(fa));
+    fx=D;db=D.getDatabase(fa);
+    D.onValue(D.ref(db,'.info/serverTimeOffset'),s=>{off=+s.val()||0});
+    D.onValue(D.ref(db,'.info/connected'),s=>{if(sync!=='err'){sync=s.val()?'ok':'offline';paintSync()}});
+    D.onValue(D.ref(db,base()+'/settings'),s=>{
+      const v=s.val();
+      if(!v){pushSettings();return}
+      S.kids=normKids(v.kids);S.pin=v.pin||'';save();render();
+    },onErr);
+    D.onValue(D.query(D.ref(db,base()+'/days'),D.orderByKey(),D.limitToLast(8)),s=>{
+      const v=s.val();
+      if(!v){if(Object.keys(S.days).length)fx.update(fx.ref(db,base()+'/days'),S.days).catch(onErr);return}
+      for(const [k,d] of Object.entries(v))S.days[k]=normDay(d);
+      save();render();
+    },onErr);
+  }catch(e){onErr(e)}
+}
+
 render();
+connect();
 }
 </script>
 </body>
