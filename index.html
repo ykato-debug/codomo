@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ユーチューブタイマー">
+<meta name="theme-color" content="#ffd84d">
+<title>ユーチューブ タイマー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: やさしく、はっきり。字が読めない4歳でも色・顔・ほしで分かる
+   IDEA: おやつの「ほし」シールと砂時計 — 時間が減るとほしが消えていく
+   PICTURE: 子どもの動物の顔をぐるっと囲む大きな残り時間リング
+   COLOUR and TYPE: ひまわり黄の地、子ごとの色、みる=みどり/やめる=あか。M PLUS Rounded
+   LAYOUT: 1カラム。ホームは子ども2人の大きなカード、タップで大きなタイマー画面 */
+:root{color-scheme:light dark;--bg:light-dark(#ffd84d,#1d1a2e);--card:light-dark(#fff,#2c2843);--ink:light-dark(#2b2340,#fff6e0);--soft:light-dark(#6d6480,#b9b2cc);--track:light-dark(#f1ebdf,#3d3858);--go:#1fb35a;--stop:#ff4b4b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app{max-width:560px;margin:0 auto;min-height:100%;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;gap:16px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:4px solid #2b2340;outline-offset:3px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}
+.top h1{font-size:24px;font-weight:800;margin:0;line-height:1.1}
+.top small{display:block;font-size:14px;color:var(--soft);font-weight:500}
+.gear{position:relative;width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center;overflow:hidden;flex:none}
+.gear svg{width:26px;height:26px;position:relative}
+.gear::before{content:"";position:absolute;inset:0;background:#ffb020;transform:scaleY(0);transform-origin:bottom}
+.gear.hold::before{transform:scaleY(1);transition:transform 1.5s linear}
+.cards{display:grid;gap:16px}
+.kid{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px;background:var(--card);border-radius:28px;padding:18px;text-align:left;box-shadow:0 6px 0 rgba(0,0,0,.12);border:4px solid var(--c)}
+.kid:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.mini{position:relative;width:112px;height:112px}
+.mini svg.r,.ringbox svg.r{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.mini .face{position:absolute;inset:16px}
+.kname{font-size:28px;font-weight:800;line-height:1.1;display:block}
+.left{font-size:20px;display:block;margin-top:4px}.left b{font-size:34px;font-weight:800;color:var(--c)}
+.live{display:inline-block;margin-top:6px;background:var(--go);color:#fff;border-radius:99px;padding:2px 12px;font-size:15px;font-weight:800}
+.done{display:inline-block;margin-top:6px;background:var(--track);border-radius:99px;padding:2px 12px;font-size:15px}
+.stars{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.kid .stars{justify-content:flex-start;margin-top:8px;gap:4px}
+.st{width:30px;height:30px}.kid .st{width:20px;height:20px}
+.st path{fill:var(--c);stroke:var(--c);stroke-width:2;stroke-linejoin:round}
+.st.off path{fill:none;stroke:var(--track)}
+.note{font-size:14px;color:var(--soft);text-align:center;margin:0}
+/* kid screen */
+.back{width:60px;height:60px;border-radius:50%;background:var(--card);display:grid;place-items:center;flex:none;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.back svg{width:30px;height:30px}
+.who{font-size:28px;font-weight:800;color:var(--ink);flex:1;text-align:center;padding-right:60px}
+.panel{background:var(--card);border-radius:32px;padding:22px 18px 26px;display:flex;flex-direction:column;align-items:center;gap:18px;border:5px solid var(--c);flex:1;justify-content:center}
+.ringbox{position:relative;width:min(78vw,330px);aspect-ratio:1}
+.ringbox .face{position:absolute;inset:18%}
+.running .ringbox .face{animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6%) rotate(-3deg)}}
+.time{font-size:clamp(52px,16vw,76px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--c)}
+.msg{font-size:22px;font-weight:800;text-align:center;line-height:1.3}
+.go{width:100%;min-height:96px;border-radius:30px;background:var(--go);color:#fff;font-size:36px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:16px;box-shadow:0 7px 0 #138040}
+.go.stop{background:var(--stop);box-shadow:0 7px 0 #c02525}
+.go:active{transform:translateY(4px);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.go:disabled{background:var(--track);color:var(--soft);box-shadow:none}
+.go svg{width:38px;height:38px}
+/* ふたりで */
+.both{display:flex;align-items:center;justify-content:center;gap:14px;min-height:84px;border-radius:28px;background:var(--card);border:4px dashed #ffb020;font-size:26px;font-weight:800;box-shadow:0 6px 0 rgba(0,0,0,.12)}
+.both:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.pair{display:flex}.pair .face{width:56px;height:56px}.pair .face+.face{margin-left:-14px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px}
+.name2{font-size:22px;font-weight:800;color:var(--c)}
+.ringbox.sm{width:100%;max-width:190px}
+.ringbox.run .face{animation:bob 1.6s ease-in-out infinite}
+.time.sm{font-size:clamp(34px,10vw,48px)}.msg.sm{font-size:20px}
+.col .st{width:20px;height:20px}.col .stars{gap:3px}
+/* pin */
+.pinwrap{background:var(--card);border-radius:28px;padding:24px 18px;text-align:center}
+.pinwrap h2{margin:0 0 4px;font-size:24px}
+.dots{display:flex;gap:16px;justify-content:center;margin:18px 0}
+.dots i{width:20px;height:20px;border-radius:50%;border:3px solid var(--ink)}.dots i.on{background:var(--ink)}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:320px;margin:0 auto}
+.pad button{height:64px;border-radius:20px;background:var(--track);font-size:28px;font-weight:800}
+.err{color:var(--stop);min-height:1.5em;margin:0;font-weight:800}
+/* admin */
+.sec{background:var(--card);border-radius:24px;padding:18px;display:grid;gap:14px;border-top:8px solid var(--c,#999)}
+.sec h2{margin:0;font-size:20px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.lab{font-size:15px;color:var(--soft)}
+input[type=text]{font:inherit;font-size:20px;padding:10px 14px;border-radius:14px;border:2px solid var(--track);background:transparent;color:var(--ink);width:100%;-webkit-user-select:text;user-select:text}
+.choices{display:flex;gap:8px;flex-wrap:wrap}
+.ch{width:56px;height:56px;border-radius:16px;background:var(--track);padding:6px;border:3px solid transparent}
+.ch.sel{border-color:var(--ink)}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid transparent;outline:2px solid var(--card)}
+.sw.sel{border-color:var(--ink)}
+.step{display:flex;align-items:center;gap:8px}
+.step button,.btn{min-width:48px;height:48px;border-radius:14px;background:var(--track);font-size:22px;font-weight:800;padding:0 14px}
+.step b{min-width:5.2em;text-align:center;font-size:20px;white-space:nowrap}
+.btn{font-size:17px}.btn.warn{background:var(--stop);color:#fff}
+.hist{display:grid;gap:4px}
+.hr{display:grid;grid-template-columns:4.2em minmax(0,1fr) 4.5em;align-items:center;gap:8px;font-size:14px}
+.hr span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:14px;border-radius:7px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;background:var(--c)}
+.close{min-height:60px;border-radius:20px;background:var(--ink);color:var(--card);font-size:20px;font-weight:800}
+@media(prefers-reduced-motion:reduce){.running .ringbox .face,.ringbox.run .face{animation:none}.gear.hold::before{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+{
+const K='ytt-v1', MIN=60000;
+const COLORS=['#ff6b57','#3d8bff','#9b6bff','#ff7fb6','#ff9f1c','#17b3a3'];
+const ANIMALS=['bear','rabbit','cat','dog'];
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const def=()=>({pin:'',kids:[{name:'そうすけ',animal:'bear',color:'#3d8bff',limit:30,limitWe:30},{name:'しゅんすけ',animal:'rabbit',color:'#ff7fb6',limit:30,limitWe:30}],days:{}});
+let S;
+try{S=JSON.parse(localStorage.getItem(K))||def()}catch(e){S=def()}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const dkey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let today=dkey();
+const isWe=()=>[0,6].includes(new Date().getDay());
+const rec=i=>{const d=S.days[today]||(S.days[today]={});return d[i]||(d[i]={used:0,bonus:0,start:null})};
+const total=i=>(isWe()?S.kids[i].limitWe:S.kids[i].limit)*MIN+rec(i).bonus;
+const used=i=>{const r=rec(i);return r.used+(r.start?Date.now()-r.start:0)};
+const rem=i=>Math.max(0,total(i)-used(i));
+const fun=n=>n+([1,3,4,6,8,0].includes(n%10)?'ぷん':'ふん');
+const mmss=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+
+// close out anything left running on a past day, keep 14 days
+function tidy(){
+  for(const k of Object.keys(S.days)){
+    if(k===today)continue;
+    for(const r of Object.values(S.days[k])) if(r.start){r.used+=Date.now()-r.start;r.start=null}
+  }
+  Object.keys(S.days).sort().slice(0,-14).forEach(k=>delete S.days[k]);
+  save();
+}
+tidy();
+
+// ---- drawings ----
+function face(a,c,sleep){
+  const eyes=sleep?'<path d="M33 54q5 5 10 0M57 54q5 5 10 0" stroke="#2b2340" stroke-width="3.5" fill="none" stroke-linecap="round"/>':'<circle cx="38" cy="53" r="5" fill="#2b2340"/><circle cx="62" cy="53" r="5" fill="#2b2340"/><circle cx="39.5" cy="51.5" r="1.6" fill="#fff"/><circle cx="63.5" cy="51.5" r="1.6" fill="#fff"/>';
+  const cheeks='<circle cx="28" cy="66" r="6" fill="#ff9aa8" opacity=".55"/><circle cx="72" cy="66" r="6" fill="#ff9aa8" opacity=".55"/>';
+  const mouth=sleep?'<path d="M47 70q3 2 6 0" stroke="#2b2340" stroke-width="3" fill="none" stroke-linecap="round"/>':'<path d="M44 68q6 7 12 0" stroke="#2b2340" stroke-width="3" fill="none" stroke-linecap="round"/>';
+  let ears='',extra='';
+  if(a==='bear'){ears=`<circle cx="22" cy="28" r="14" fill="${c}"/><circle cx="78" cy="28" r="14" fill="${c}"/><circle cx="22" cy="28" r="7" fill="#fff" opacity=".45"/><circle cx="78" cy="28" r="7" fill="#fff" opacity=".45"/>`;extra='<ellipse cx="50" cy="66" rx="15" ry="11" fill="#fff" opacity=".6"/><ellipse cx="50" cy="61" rx="5" ry="3.5" fill="#2b2340"/>'}
+  if(a==='rabbit'){ears=`<ellipse cx="35" cy="20" rx="10" ry="24" fill="${c}"/><ellipse cx="65" cy="20" rx="10" ry="24" fill="${c}"/><ellipse cx="35" cy="22" rx="4.5" ry="16" fill="#fff" opacity=".5"/><ellipse cx="65" cy="22" rx="4.5" ry="16" fill="#fff" opacity=".5"/>`;extra='<ellipse cx="50" cy="62" rx="4" ry="3" fill="#2b2340"/>'}
+  if(a==='cat'){ears=`<path d="M16 42L20 8L44 26Z" fill="${c}" stroke="${c}" stroke-width="6" stroke-linejoin="round"/><path d="M84 42L80 8L56 26Z" fill="${c}" stroke="${c}" stroke-width="6" stroke-linejoin="round"/>`;extra='<path d="M46 60h8l-4 4z" fill="#2b2340"/><path d="M14 60h16M14 68l16-3M86 60H70M86 68l-16-3" stroke="#2b2340" stroke-width="2" stroke-linecap="round"/>'}
+  if(a==='dog'){ears=`<ellipse cx="17" cy="48" rx="11" ry="22" fill="#2b2340" opacity=".75" transform="rotate(18 17 48)"/><ellipse cx="83" cy="48" rx="11" ry="22" fill="#2b2340" opacity=".75" transform="rotate(-18 83 48)"/>`;extra='<ellipse cx="50" cy="66" rx="14" ry="10" fill="#fff" opacity=".6"/><ellipse cx="50" cy="61" rx="6" ry="4.5" fill="#2b2340"/>'}
+  const head=`<ellipse cx="50" cy="58" rx="36" ry="34" fill="${c}"/><ellipse cx="40" cy="40" rx="12" ry="7" fill="#fff" opacity=".22"/>`;
+  const front=a==='dog'?head+ears:ears+head;
+  return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="95" rx="28" ry="4" fill="#000" opacity=".1"/>${front}${cheeks}${extra}${eyes}${mouth}</svg>`;
+}
+function ring(frac,c,w){
+  const R=50-w/2,L=2*Math.PI*R;
+  return `<svg class="r" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--track)" stroke-width="${w}"/><circle class="fg" cx="50" cy="50" r="${R}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L*(1-frac)}" style="transition:stroke-dashoffset .5s"/></svg>`;
+}
+const STAR='<svg class="st" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z"/></svg>';
+function stars(i){
+  const t=total(i),unit=t<=60*MIN?5*MIN:10*MIN,n=Math.min(18,Math.ceil(t/unit)),on=Math.ceil(rem(i)/unit);
+  let h='';for(let k=0;k<n;k++)h+=k<on?STAR:STAR.replace('class="st"','class="st off"');return h;
+}
+const PLAY='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+const STOPI='<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>';
+const HOME='<svg viewBox="0 0 24 24"><path d="M3 11L12 3.5 21 11M6 9.5V20h4.5v-6h3v6H18V9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const GEAR='<svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM19.4 13.5l1.8 1.4-2 3.4-2.1-.8a7 7 0 01-2 1.2L14.8 21h-4l-.3-2.3a7 7 0 01-2-1.2l-2.1.8-2-3.4 1.8-1.4a7 7 0 010-2.4L4.4 9.7l2-3.4 2.1.8a7 7 0 012-1.2L10.8 3h4l.3 2.3a7 7 0 012 1.2l2.1-.8 2 3.4-1.8 1.4a7 7 0 010 2.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+
+// ---- sound & voice (unlocked by the first tap) ----
+let ac=null;
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function chime(notes){
+  if(!ac)return;try{let t=ac.currentTime;
+  for(const f of notes){const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.5);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.55);t+=.22}}catch(e){}
+}
+function say(txt){try{const u=new SpeechSynthesisUtterance(txt);u.lang='ja-JP';u.rate=.9;u.pitch=1.2;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+// ---- state machine ----
+let view='home',cur=0,pin='',pinErr='',resetArm=-1;
+const warned={};
+function start(i,quiet){
+  unlock();if(rem(i)<=0)return;
+  const r=rec(i);if(!r.start)r.start=Date.now();warned[i]=rem(i)<=5*MIN;save();
+  if(!quiet){chime([523,659,784]);say(`${S.kids[i].name}、スタート。のこり ${fun(Math.ceil(rem(i)/MIN))}`);render()}
+}
+function stop(i,quiet){
+  const r=rec(i);if(!r.start)return;r.used=Math.min(total(i),used(i));r.start=null;save();
+  if(!quiet){chime([784,659]);say(`とめたよ。のこり ${fun(Math.ceil(rem(i)/MIN))}`);render()}
+}
+// ふたりで：のこりがある子だけ同時にスタート／ストップ
+function startBoth(){
+  const ok=S.kids.map((k,i)=>i).filter(i=>rem(i)>0);if(!ok.length)return;
+  ok.forEach(i=>start(i,true));chime([523,659,784,1047]);
+  say(ok.length===2?'ふたりで スタート！':`${S.kids[ok[0]].name}だけ スタート`);render();
+}
+function stopBoth(){S.kids.forEach((k,i)=>stop(i,true));chime([784,659]);say('とめたよ');render()}
+function tick(){
+  if(dkey()!==today){today=dkey();tidy();render();return}
+  let changed=false;
+  S.kids.forEach((k,i)=>{
+    const r=rec(i);if(!r.start)return;
+    const left=total(i)-used(i);
+    if(left<=0){r.used=total(i);r.start=null;save();changed=true;chime([784,659,523,392]);say(`${k.name}、おしまいの じかんだよ。また あしたね`)}
+    else if(left<=5*MIN&&!warned[i]){warned[i]=true;chime([660,660]);say(`${k.name}、あと ${fun(Math.ceil(left/MIN))}だよ`)}
+  });
+  if(changed)render();else update();
+}
+setInterval(tick,500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+
+// ---- views ----
+function card(i){
+  const k=S.kids[i],r=rec(i),left=rem(i),fr=total(i)?left/total(i):0;
+  return `<button class="kid" data-act="open" data-i="${i}" style="--c:${k.color}">
+    <span class="mini">${ring(fr,k.color,9)}${face(k.animal,k.color,left<=0)}</span>
+    <span><span class="kname">${esc(k.name)}</span>
+    ${left<=0?'<span class="done">きょうは おしまい</span>':`<span class="left">のこり <b>${Math.ceil(left/MIN)}</b>${fun(Math.ceil(left/MIN)).replace(/\d+/,'')}</span>`}
+    ${r.start?'<span class="live">▶ みてる</span>':''}
+    <span class="stars">${stars(i)}</span></span></button>`;
+}
+function home(){
+  return `<div class="top"><h1>きょうの ユーチューブ<small>じぶんの かおを タッチしてね</small></h1>
+  <button class="gear" id="gear" aria-label="おとなの せってい（ながおし）">${GEAR}</button></div>
+  <div class="cards" id="cards">${S.kids.map((k,i)=>card(i)).join('')}</div>
+  <button class="both" data-act="open" data-i="-1"><span class="pair">${S.kids.map(k=>face(k.animal,k.color)).join('')}</span><span>ふたりで みる</span></button>
+  <p class="note">⚙ を ながおしすると おとなの せってい</p>`;
+}
+function both(){
+  const any=S.kids.some((k,i)=>rec(i).start),all0=S.kids.every((k,i)=>rem(i)<=0);
+  const col=(k,i)=>{const left=rem(i),over=left<=0;return `<div class="col" style="--c:${k.color}">
+    <div class="name2">${esc(k.name)}</div>
+    <div class="ringbox sm ${rec(i).start?'run':''}">${ring(total(i)?left/total(i):0,k.color,9)}${face(k.animal,k.color,over)}</div>
+    ${over?'<div class="msg sm">おしまい</div>':`<div class="time sm" data-tm="${i}">${mmss(left)}</div>`}
+    <div class="stars" data-st="${i}">${stars(i)}</div></div>`};
+  return `<div class="top"><button class="back" data-act="home" aria-label="もどる">${HOME}</button><span class="who">ふたりで</span></div>
+  <div class="panel duo" style="--c:#ffb020">
+    <div class="cols">${S.kids.map(col).join('')}</div>
+    ${all0?'<div class="msg">ふたりとも おしまい！<br>また あしたね</div>':''}
+    ${all0?'<button class="go" disabled>おしまい</button>':any?`<button class="go stop" data-act="stop">${STOPI}やめる</button>`:`<button class="go" data-act="start">${PLAY}みる</button>`}
+    <p class="note">ふたりの じかんが いっしょに へるよ</p>
+  </div>`;
+}
+function kid(){
+  if(cur<0)return both();
+  const i=cur,k=S.kids[i],r=rec(i),left=rem(i),over=left<=0;
+  return `<div class="top"><button class="back" data-act="home" aria-label="もどる">${HOME}</button><span class="who">${esc(k.name)}</span></div>
+  <div class="panel ${r.start?'running':''}" style="--c:${k.color}" id="panel">
+    <div class="ringbox">${ring(total(i)?left/total(i):0,k.color,8)}${face(k.animal,k.color,over)}</div>
+    ${over?'<div class="msg">おしまい！<br>また あしたね</div>':`<div class="time" id="tm">${mmss(left)}</div>`}
+    <div class="stars" id="st">${stars(i)}</div>
+    ${over?'<button class="go" disabled>おしまい</button>':r.start?`<button class="go stop" data-act="stop">${STOPI}やめる</button>`:`<button class="go" data-act="start">${PLAY}みる</button>`}
+  </div>`;
+}
+function pinv(){
+  const setting=!S.pin;
+  return `<div class="top"><button class="back" data-act="home" aria-label="もどる">${HOME}</button><span class="who" style="font-size:20px">おとな せんよう</span></div>
+  <div class="pinwrap"><h2>${setting?'あんしょうばんごうを決める':'あんしょうばんごう'}</h2>
+  <p class="note">${setting?'子どもに知られない4けたの数字を決めてください':'4けたの数字を入れてください'}</p>
+  <div class="dots">${[0,1,2,3].map(n=>`<i class="${n<pin.length?'on':''}"></i>`).join('')}</div>
+  <p class="err">${esc(pinErr)}</p>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9,'',0,'←'].map(n=>n===''?'<span></span>':`<button data-act="pin" data-v="${n}">${n}</button>`).join('')}</div></div>`;
+}
+function admin(){
+  const days=[];for(let d=6;d>=0;d--){const x=new Date();x.setDate(x.getDate()-d);days.push(x)}
+  const W='にちげつかすいもくきんど';
+  const secs=S.kids.map((k,i)=>{
+    const r=rec(i),u=Math.round(used(i)/MIN);
+    const hist=days.map(d=>{const rr=(S.days[dkey(d)]||{})[i],m=rr?Math.round((rr.used+(rr.start?Date.now()-rr.start:0))/MIN):0;const mx=Math.max(k.limit,k.limitWe)+10;
+      return `<div class="hr"><span>${d.getMonth()+1}/${d.getDate()}(${W[d.getDay()]})</span><span class="bar"><i style="width:${Math.min(100,m/mx*100)}%"></i></span><span>${m}分</span></div>`}).join('');
+    return `<div class="sec" style="--c:${k.color}">
+    <h2>${i+1}人目</h2>
+    <div><div class="lab">なまえ</div><input type="text" data-act="name" data-i="${i}" value="${esc(k.name)}" maxlength="10"></div>
+    <div><div class="lab">どうぶつ</div><div class="choices">${ANIMALS.map(a=>`<button class="ch ${a===k.animal?'sel':''}" data-act="animal" data-i="${i}" data-v="${a}" aria-label="${a}">${face(a,k.color)}</button>`).join('')}</div></div>
+    <div><div class="lab">いろ</div><div class="choices">${COLORS.map(c=>`<button class="sw ${c===k.color?'sel':''}" style="background:${c}" data-act="color" data-i="${i}" data-v="${c}" aria-label="色"></button>`).join('')}</div></div>
+    <div class="row"><span>へいじつ（月〜金）</span><span class="step"><button data-act="lim" data-i="${i}" data-f="limit" data-v="-5">−</button><b>${k.limit}分</b><button data-act="lim" data-i="${i}" data-f="limit" data-v="5">＋</button></span></div>
+    <div class="row"><span>どにち（土・日）</span><span class="step"><button data-act="lim" data-i="${i}" data-f="limitWe" data-v="-5">−</button><b>${k.limitWe}分</b><button data-act="lim" data-i="${i}" data-f="limitWe" data-v="5">＋</button></span></div>
+    <div class="row"><span>きょう：${u}分 見た / のこり ${Math.ceil(rem(i)/MIN)}分${r.bonus?`（おまけ +${r.bonus/MIN}分）`:''}</span></div>
+    <div class="row" style="justify-content:flex-start"><button class="btn" data-act="bonus" data-i="${i}" data-v="5">おまけ +5分</button><button class="btn" data-act="bonus" data-i="${i}" data-v="10">+10分</button><button class="btn" data-act="bonus" data-i="${i}" data-v="-5">−5分</button></div>
+    <button class="btn ${resetArm===i?'warn':''}" data-act="reset" data-i="${i}">${resetArm===i?'もう一度押すと きょうの記録を0に':'きょうの記録をリセット'}</button>
+    <div><div class="lab">この7日間</div><div class="hist">${hist}</div></div></div>`}).join('');
+  return `<div class="top"><h1>おとなの せってい<small>${isWe()?'きょうは どにちの時間です':'きょうは へいじつの時間です'}</small></h1></div>
+  ${secs}
+  <div class="sec"><h2>あんしょうばんごう</h2><button class="btn" data-act="newpin">ばんごうを決めなおす</button>
+  <p class="note" style="text-align:left">Safariの共有ボタン →「ホーム画面に追加」で、アプリのように全画面で使えます。<br>このアプリは見た時間を数えるもので、YouTubeを自動で止めることはできません。時間切れのお知らせは、この画面に戻ったときに鳴ります。</p></div>
+  <button class="close" data-act="home">とじる</button>`;
+}
+function render(){
+  app.innerHTML=view==='home'?home():view==='kid'?kid():view==='pin'?pinv():admin();
+  if(view==='home')bindGear();
+}
+function update(){
+  if(view==='home'&&S.kids.some((k,i)=>rec(i).start)){const c=document.getElementById('cards');if(c)c.innerHTML=S.kids.map((k,i)=>card(i)).join('')}
+  if(view==='kid'&&cur<0){
+    S.kids.forEach((k,i)=>{const left=rem(i),tm=app.querySelector(`[data-tm="${i}"]`),st=app.querySelector(`[data-st="${i}"]`),fg=app.querySelectorAll('.cols .fg')[i];
+      if(tm)tm.textContent=mmss(left);if(st)st.innerHTML=stars(i);
+      if(fg){const L=parseFloat(fg.getAttribute('stroke-dasharray'));fg.setAttribute('stroke-dashoffset',L*(1-(total(i)?left/total(i):0)))}});
+    return;
+  }
+  if(view==='kid'){
+    const i=cur,left=rem(i),tm=document.getElementById('tm'),st=document.getElementById('st'),fg=app.querySelector('.ringbox .fg');
+    if(tm)tm.textContent=mmss(left);if(st)st.innerHTML=stars(i);
+    if(fg){const L=parseFloat(fg.getAttribute('stroke-dasharray'));fg.setAttribute('stroke-dashoffset',L*(1-(total(i)?left/total(i):0)))}
+  }
+}
+
+// long-press gear (1.5s) → PIN
+function bindGear(){
+  const g=document.getElementById('gear');let t=null;
+  const off=()=>{clearTimeout(t);g.classList.remove('hold')};
+  g.addEventListener('pointerdown',e=>{e.preventDefault();g.classList.add('hold');t=setTimeout(()=>{off();pin='';pinErr='';view='pin';render()},1500)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>g.addEventListener(ev,off));
+  g.addEventListener('contextmenu',e=>e.preventDefault());
+}
+
+app.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT')return;
+  unlock();
+  const a=b.dataset.act,i=+b.dataset.i,v=b.dataset.v;
+  if(a!=='reset')resetArm=-1;
+  if(a==='open'){cur=i;view='kid';render()}
+  else if(a==='home'){view='home';render()}
+  else if(a==='start')cur<0?startBoth():start(cur);
+  else if(a==='stop')cur<0?stopBoth():stop(cur);
+  else if(a==='pin'){
+    if(v==='←')pin=pin.slice(0,-1);else if(pin.length<4)pin+=v;
+    pinErr='';
+    if(pin.length===4){
+      if(!S.pin){S.pin=pin;save();view='admin'}
+      else if(pin===S.pin)view='admin';
+      else{pinErr='ちがう ばんごうです';pin=''}
+    }
+    render();
+  }
+  else if(a==='animal'){S.kids[i].animal=v;save();render()}
+  else if(a==='color'){S.kids[i].color=v;save();render()}
+  else if(a==='lim'){const k=S.kids[i];k[b.dataset.f]=Math.max(5,Math.min(180,k[b.dataset.f]+(+v)));save();render()}
+  else if(a==='bonus'){const r=rec(i);r.bonus=Math.max(0,r.bonus+(+v)*MIN);save();render()}
+  else if(a==='reset'){if(resetArm===i){const r=rec(i);r.used=0;r.bonus=0;r.start=null;resetArm=-1;save()}else resetArm=i;render()}
+  else if(a==='newpin'){S.pin='';pin='';pinErr='';save();view='pin';render()}
+});
+app.addEventListener('input',e=>{if(e.target.dataset.act==='name'){S.kids[+e.target.dataset.i].name=e.target.value.trim()||'なまえ';save()}});
+
+// home-screen icon
+try{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');x.fillStyle='#ffd84d';x.fillRect(0,0,180,180);
+  x.fillStyle='#fff';x.beginPath();x.arc(90,90,62,0,7);x.fill();x.strokeStyle='#ff4b4b';x.lineWidth=14;x.beginPath();x.arc(90,90,62,-1.57,3.2);x.stroke();
+  x.fillStyle='#ff4b4b';x.beginPath();x.moveTo(74,62);x.lineTo(74,118);x.lineTo(122,90);x.closePath();x.fill();
+  const l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}
+
+render();
+}
+</script>
+</body>
+</html>
