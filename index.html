@@ -114,7 +114,10 @@ input[type=text]{font:inherit;font-size:20px;padding:10px 14px;border-radius:14p
 <body>
 <div id="app"></div>
 <script>
-{
+window.onerror=function(m,src,l,c){var d=document.getElementById('app');if(d&&!d.children.length)d.innerHTML='<p style="background:#fff;padding:16px;border-radius:12px;font-size:14px;word-break:break-all">エラー：'+String(m).replace(/</g,'&lt;')+'（'+l+':'+c+'）</p>'};
+</script>
+<script>
+(function(){
 const K='ytt-v1', MIN=60000;
 const COLORS=['#ff6b57','#3d8bff','#9b6bff','#ff7fb6','#ff9f1c','#17b3a3'];
 const ANIMALS=['bear','rabbit','cat','dog'];
@@ -426,7 +429,7 @@ async function connect(){
 
 render();
 connect();
-}
+})();
 </script>
 </body>
 </html>
