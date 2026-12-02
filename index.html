@@ -28,7 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 "M PLUS Ro
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:4px solid #2b2340;outline-offset:3px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}
-.top h1{font-size:24px;font-weight:800;margin:0;line-height:1.1}
+.top h1{font-size:clamp(19px,5.6vw,24px);white-space:nowrap;font-weight:800;margin:0;line-height:1.1}
 .top small{display:block;font-size:14px;color:var(--soft);font-weight:500}
 .gear{position:relative;width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center;overflow:hidden;flex:none}
 .gear svg{width:26px;height:26px;position:relative}
@@ -78,7 +78,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #2b2340;outline-offse
 .ringbox.run .face{animation:bob 1.6s ease-in-out infinite}
 .time.sm{font-size:clamp(34px,10vw,48px)}.msg.sm{font-size:20px}
 .col .st{width:20px;height:20px}.col .stars{gap:3px}
-.sd{margin-left:auto;font-size:13px;color:var(--soft);white-space:nowrap}
+.sd{margin-left:auto;font-size:12px;color:var(--soft);white-space:nowrap}
 .qr{width:200px;max-width:100%;margin:0 auto;background:#fff;border-radius:12px;padding:8px}.qr:empty{display:none}.qr svg{display:block;width:100%;height:auto}
 /* pin */
 .pinwrap{background:var(--card);border-radius:28px;padding:24px 18px;text-align:center}
@@ -100,6 +100,7 @@ input[type=text]{font:inherit;font-size:20px;padding:10px 14px;border-radius:14p
 .sw{width:44px;height:44px;border-radius:50%;border:3px solid transparent;outline:2px solid var(--card)}
 .sw.sel{border-color:var(--ink)}
 .step{display:flex;align-items:center;gap:8px}
+.step button:disabled{opacity:.35}
 .step button,.btn{min-width:48px;height:48px;border-radius:14px;background:var(--track);font-size:22px;font-weight:800;padding:0 14px}
 .step b{min-width:5.2em;text-align:center;font-size:20px;white-space:nowrap}
 .btn{font-size:17px}.btn.warn{background:var(--stop);color:#fff}
@@ -123,7 +124,13 @@ const COLORS=['#ff6b57','#3d8bff','#9b6bff','#ff7fb6','#ff9f1c','#17b3a3'];
 const ANIMALS=['bear','rabbit','cat','dog'];
 const app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const def=()=>({pin:'',kids:[{name:'そうすけ',animal:'bear',color:'#3d8bff',limit:30,limitWe:30},{name:'しゅんすけ',animal:'rabbit',color:'#ff7fb6',limit:30,limitWe:30}],days:{}});
+// 新しい家族の初期値：?kids=なまえ1,なまえ2 で子供の名前を指定できる（最大3人）
+const PRESET=[['bear','#3d8bff'],['rabbit','#ff7fb6'],['cat','#ff9f1c']];
+const mkKid=(name,i)=>({name,animal:PRESET[i%3][0],color:PRESET[i%3][1],limit:30,limitWe:30});
+let QK=null;try{QK=new URLSearchParams(location.search).get('kids')}catch(e){}
+const def=()=>({pin:'',kids:(QK?QK.split(/[,、]/).map(x=>x.trim()).filter(Boolean).slice(0,3):['なまえ']).map(mkKid),days:{}});
+const MAXK=3;
+const groupWord=()=>S.kids.length===2?'ふたり':'みんな';
 let S;
 const FB={apiKey:"AIzaSyDRn-CKLHz1wddVnxnMsW3ckRz5-2MFREU",authDomain:"codomo-ecf18.firebaseapp.com",databaseURL:"https://codomo-ecf18-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"codomo-ecf18",appId:"1:587032517944:web:8648965e357bccf26bb5cd"};
 const G='https://www.gstatic.com/firebasejs/11.0.2/';
@@ -221,7 +228,7 @@ function syncAwake(){
 }
 
 // ---- state machine ----
-let view='home',cur=0,pin='',pinErr='',resetArm=-1;
+let delArm=false,view='home',cur=0,pin='',pinErr='',resetArm=-1;
 const warned={};
 function start(i,quiet){
   unlock();if(rem(i)<=0)return;
@@ -236,7 +243,7 @@ function stop(i,quiet){
 function startBoth(){
   const ok=S.kids.map((k,i)=>i).filter(i=>rem(i)>0);if(!ok.length)return;
   ok.forEach(i=>start(i,true));chime([523,659,784,1047]);
-  say(ok.length===2?'ふたりで スタート！':`${S.kids[ok[0]].name}だけ スタート`);render();
+  say(ok.length===S.kids.length?groupWord()+'で スタート！':`${S.kids[ok[0]].name}だけ スタート`);render();
 }
 function stopBoth(){S.kids.forEach((k,i)=>stop(i,true));chime([784,659]);say('とめたよ');render()}
 function tick(){
@@ -268,7 +275,7 @@ function home(){
   return `<div class="top"><h1>きょうの ユーチューブ<small>じぶんの かおを タッチしてね</small></h1>
   <span class="sd" id="sd" title="同期">${syncLabel()}</span><button class="gear" id="gear" aria-label="おとなの せってい（ながおし）">${GEAR}</button></div>
   <div class="cards" id="cards">${S.kids.map((k,i)=>card(i)).join('')}</div>
-  <button class="both" data-act="open" data-i="-1"><span class="pair">${S.kids.map(k=>face(k.animal,k.color)).join('')}</span><span>ふたりで みる</span></button>
+  ${S.kids.length>1?`<button class="both" data-act="open" data-i="-1"><span class="pair">${S.kids.map(k=>face(k.animal,k.color)).join('')}</span><span>${groupWord()}で みる</span></button>`:''}
   <p class="note">⚙ を ながおしすると おとなの せってい</p>`;
 }
 function both(){
@@ -278,12 +285,12 @@ function both(){
     <div class="ringbox sm ${rec(i).start?'run':''}">${ring(total(i)?left/total(i):0,k.color,9)}${face(k.animal,k.color,over)}</div>
     ${over?'<div class="msg sm">おしまい</div>':`<div class="time sm" data-tm="${i}">${mmss(left)}</div>`}
     <div class="stars" data-st="${i}">${stars(i)}</div></div>`};
-  return `<div class="top"><button class="back" data-act="home" aria-label="もどる">${HOME}</button><span class="who">ふたりで</span></div>
+  return `<div class="top"><button class="back" data-act="home" aria-label="もどる">${HOME}</button><span class="who">${groupWord()}で</span></div>
   <div class="panel duo" style="--c:#ffb020">
-    <div class="cols">${S.kids.map(col).join('')}</div>
-    ${all0?'<div class="msg">ふたりとも おしまい！<br>また あしたね</div>':''}
+    <div class="cols" style="grid-template-columns:repeat(${S.kids.length},minmax(0,1fr))">${S.kids.map(col).join('')}</div>
+    ${all0?`<div class="msg">${groupWord()==='ふたり'?'ふたりとも':'みんな'} おしまい！<br>また あしたね</div>`:''}
     ${all0?'<button class="go" disabled>おしまい</button>':any?`<button class="go stop" data-act="stop">${STOPI}やめる</button>`:`<button class="go" data-act="start">${PLAY}みる</button>`}
-    <p class="note">ふたりの じかんが いっしょに へるよ</p>
+    <p class="note">${groupWord()}の じかんが いっしょに へるよ</p>
   </div>`;
 }
 function kid(){
@@ -327,6 +334,9 @@ function admin(){
     <div><div class="lab">この7日間</div><div class="hist">${hist}</div></div></div>`}).join('');
   return `<div class="top"><h1>おとなの せってい<small>${isWe()?'きょうは どにちの時間です':'きょうは へいじつの時間です'}</small></h1></div>
   ${secs}
+  <div class="sec"><h2>子供の人数</h2>
+  <div class="row"><span>いま ${S.kids.length}人</span><span class="step"><button data-act="kidcount" data-v="-1" ${S.kids.length<=1?'disabled':''}>−</button><b>${S.kids.length}人</b><button data-act="kidcount" data-v="1" ${S.kids.length>=MAXK?'disabled':''}>＋</button></span></div>
+  ${delArm?'<p class="err" style="font-size:14px">もう一度「−」を押すと、さいごの子（'+esc(S.kids[S.kids.length-1].name)+'）を消します</p>':''}</div>
   <div class="sec"><h2>ほかの端末と きょうゆう</h2>
   <div class="row"><span>じょうたい：<b id="sd2">${syncLabel()}</b></span></div>
   ${syncMsg?`<p class="err" style="font-size:14px">${esc(syncMsg)}</p>`:''}
@@ -376,6 +386,7 @@ app.addEventListener('click',e=>{
   unlock();
   const a=b.dataset.act,i=+b.dataset.i,v=b.dataset.v;
   if(a!=='reset')resetArm=-1;
+  if(a!=='kidcount')delArm=false;
   if(a==='open'){cur=i;view='kid';render()}
   else if(a==='home'){view='home';render()}
   else if(a==='start')cur<0?startBoth():start(cur);
@@ -390,6 +401,10 @@ app.addEventListener('click',e=>{
     }
     render();
   }
+  else if(a==='kidcount'){
+    if(+v>0){if(S.kids.length<MAXK){S.kids.push(mkKid('なまえ',S.kids.length));delArm=false;save();pushSettings()}}
+    else if(S.kids.length>1){if(delArm){S.kids.pop();delArm=false;cur=0;save();pushSettings()}else delArm=true}
+    render()}
   else if(a==='animal'){S.kids[i].animal=v;save();pushSettings();render()}
   else if(a==='color'){S.kids[i].color=v;save();pushSettings();render()}
   else if(a==='lim'){const k=S.kids[i];k[b.dataset.f]=Math.max(5,Math.min(180,k[b.dataset.f]+(+v)));save();pushSettings();render()}
@@ -431,7 +446,7 @@ const base=()=>'families/'+fid;
 function pushDay(i){if(db)fx.set(fx.ref(db,`${base()}/days/${today}/${i}`),rec(i)).catch(onErr)}
 function pushSettings(){if(db)fx.set(fx.ref(db,base()+'/settings'),{kids:S.kids,pin:S.pin}).catch(onErr)}
 const normDay=d=>{const o={};if(d)for(const [k,r] of Object.entries(d)){if(r)o[k]={used:+r.used||0,bonus:+r.bonus||0,start:r.start||null}}return o};
-const normKids=v=>{const a=Array.isArray(v)?v:Object.values(v||{});return a.length?a.map((k,i)=>({...def().kids[i%2],...k})):S.kids};
+const normKids=v=>{const a=Array.isArray(v)?v:Object.values(v||{});return a.length?a.map((k,i)=>({...mkKid('なまえ',i),...k})):S.kids};
 async function connect(){
   try{
     const [A,Au,D]=await Promise.all([import(G+'firebase-app.js'),import(G+'firebase-auth.js'),import(G+'firebase-database.js')]);
